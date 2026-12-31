@@ -14,9 +14,8 @@
 #include "hw/sysbus.h"
 #include "system/reset.h"
 #include "system/system.h"
+#include "gyro.h"
 
-#define DDR_BASE  0x80000000ULL
-#define DDR_SIZE  (128 * MiB)
 #define LMB_SIZE  (16 * KiB)
 #define AXI_BASE  0xc0000000ULL
 #define AXI_SIZE  (8 * KiB)
@@ -85,6 +84,8 @@ static void gyro_init(MachineState *machine)
     sysbus_realize_and_unref(SYS_BUS_DEVICE(uart), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(uart), 0, UART_BASE);
     sysbus_connect_irq(SYS_BUS_DEVICE(uart), 0, qdev_get_gpio_in(intc, 0));
+
+    gyro_video_init(machine->ram, intc);
 
     /* No Linux command line, DTB or address translation on this board. */
     if (machine->kernel_filename) {

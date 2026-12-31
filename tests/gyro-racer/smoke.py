@@ -19,7 +19,7 @@ def build():
     if not (BUILD / 'build.ninja').exists():
         subprocess.run([ROOT / 'configure', '--target-list=microblazeel-softmmu',
                         '--without-default-features', '--enable-tcg',
-                        '--enable-system', '--enable-fdt=system',
+                        '--enable-system', '--enable-pixman', '--enable-fdt=system',
                         '--disable-werror'], cwd=BUILD, check=True)
     subprocess.run(['ninja', '-j', os.getenv('JOBS', '4'), QEMU.name],
                    cwd=BUILD, check=True)
