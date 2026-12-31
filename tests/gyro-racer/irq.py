@@ -36,7 +36,8 @@ subprocess.run([prefix + 'as', '-mlittle-endian', '-o', 'irq.o',
 subprocess.run([prefix + 'ld', '-EL', '-Ttext=0', '-o', 'irq.elf',
                 'irq.o'], cwd=BUILD, check=True)
 with subprocess.Popen([QEMU, '-M', BOARD, '-display', 'none', '-monitor',
-                       'none', '-serial', 'stdio', '-kernel', BUILD / 'irq.elf'],
+                       'none', '-serial', 'stdio', '-kernel',
+                       BUILD / 'irq.elf'],
                       stdout=subprocess.PIPE) as proc:
     try:
         for _ in range(3):

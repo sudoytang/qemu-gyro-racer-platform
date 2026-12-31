@@ -236,11 +236,13 @@ static void input_class_init(ObjectClass *klass, void *data)
     device_class_set_legacy_reset(dc, input_reset);
 }
 
-static const TypeInfo input_type[] = {{
-    .name = TYPE_GYRO_INPUT,
-    .parent = TYPE_SYS_BUS_DEVICE,
-    .instance_size = sizeof(GyroInput),
-    .class_init = input_class_init,
-}};
+static const TypeInfo input_type[] = {
+    {
+        .name = TYPE_GYRO_INPUT,
+        .parent = TYPE_SYS_BUS_DEVICE,
+        .instance_size = sizeof(GyroInput),
+        .class_init = input_class_init,
+    },
+};
 
 DEFINE_TYPES(input_type)

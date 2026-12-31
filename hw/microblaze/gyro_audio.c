@@ -183,7 +183,8 @@ static uint64_t feedback_read(void *opaque, hwaddr off, unsigned size)
     return (s->used <= 200) | ((s->used >= 800) << 1);
 }
 
-static void feedback_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
+static void feedback_write(void *opaque, hwaddr off, uint64_t val,
+                           unsigned size)
 {
     /* GPIO channel 2 is input-only. */
 }
@@ -217,7 +218,7 @@ void gyro_audio_init(MemoryRegion *ram, const char *backend)
             s->voice = AUD_open_out(&s->card, NULL, "gyro-racer", s,
                                     audio_output, &settings);
             if (!s->voice) {
-                warn_report("Gyro Racer audio unavailable, continuing silently");
+                warn_report("Gyro Racer audio unavailable, using silence");
             }
         }
     }

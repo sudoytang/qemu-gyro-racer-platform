@@ -80,13 +80,14 @@ on the board, so software must not rely on direct PVR contents.
 
 For the game replace the kernel path with
 `../ece532_game_logic/build/game.elf` after following that checkout's
-`bsp/README.md`. At this phase the device list ends at UARTLite.
-Expect the vector dump and `memory test ok!` followed by background VDMA
-initialization failure 0x15 (XST_DEVICE_BUSY). In xilinx-v2018.3
-xaxivdma.c, a major version below 3 forces scatter/gather even with
-HasSG=0. The absent version register at 0x44a2002c reads as zero and the
-status register advertises neither idle nor halted. Implement both
-registers in the VDMA phase. Timer, INTC and input are also pending.
+`bsp/README.md`. Expect the vector dump, `memory test ok!`, two VDMA
+initializations, `ADMA Init finished.`, `[init_all] success.` and
+`Starting Game loop!`. The earlier XST_DEVICE_BUSY (0x15) came from
+the missing VDMA version at 0x44a2002c. Versions below 3 forced the
+2018.3 BSP down the scatter/gather path. Both direct-mode channels now
+advertise version 6.3. The minimal build supports screenshots via QMP.
+For interactive play, configure a graphical frontend such as SDL and
+replace `-display none` with `-display sdl`.
 
 ### Timer and interrupts
 

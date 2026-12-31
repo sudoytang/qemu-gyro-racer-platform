@@ -10,8 +10,9 @@ drv=$emb/XilinxProcessorIPLib/drivers
 bsp=$emb/lib/bsp/standalone/src
 cxx=${CROSS_COMPILE:-microblazeel-elf-}g++
 unset C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH CPATH
-ps2=${GYRO_HW:-../ece532_gyro_racer}/ip_keyboard/axi_ps2_1.0/drivers/axi_ps2_v1_0/src
-"$cxx" -mlittle-endian -mcpu=v10.0 -O2 -std=gnu++17 -fno-exceptions \
+hw=${GYRO_HW:-../ece532_gyro_racer}
+ps2=$hw/ip_keyboard/axi_ps2_1.0/drivers/axi_ps2_v1_0/src
+"$cxx" -mlittle-endian -mcpu=v10.0 -O0 -std=gnu++17 -fno-exceptions \
     -fno-rtti -fno-use-cxa-atexit -DMICROBLAZE_EXCEPTIONS_G_H \
     -Wno-invalid-offsetof -I . -I bsp -I "$bsp/common" -I "$bsp/microblaze" \
     -I "$drv/intc/src" -I "$drv/tmrctr/src" -I "$drv/axidma/src" \

@@ -34,7 +34,8 @@ def test():
         vm.write(INTC + 8, 8)
         line = '0ff0' * 200 + 'f0f0' * 200 + '00ff' * 200 + '21f3' * 200
         expected = b''.join(bytes(rgb) * 200 for rgb in
-                            [(255, 0, 0), (0, 255, 0), (0, 0, 255), (17, 34, 51)])
+                            [(255, 0, 0), (0, 255, 0),
+                             (0, 0, 255), (17, 34, 51)])
         for y in range(600):
             vm.cmd(f'write {DDR + y * 1616:#x} 1616 0x{line}' + 'ff' * 16)
         configure(vm, BG, DDR)

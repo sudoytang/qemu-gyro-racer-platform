@@ -47,7 +47,8 @@ class VM:
 
 @contextmanager
 def board(*extra, accel='qtest', serial='none'):
-    with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
+    listener = socket.socket(socket.AF_UNIX)
+    with tempfile.TemporaryDirectory() as tmp, listener as sock:
         path = str(Path(tmp) / 'test')
         sock.bind(path)
         sock.listen()
@@ -55,7 +56,8 @@ def board(*extra, accel='qtest', serial='none'):
         cmd = [QEMU, '-M', BOARD, *extra, '-accel', accel, '-serial', serial,
                '-display', 'none', '-qmp', 'stdio', '-monitor', 'none',
                '-qtest', 'unix:' + path, '-qtest-log', 'none']
-        with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE,
                               text=True) as proc:
             try:
                 with sock.accept()[0] as conn:

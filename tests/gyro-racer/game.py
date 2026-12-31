@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Guest integration test using QMP keys and qtest memory inspection."""
+import os
 import struct
 import sys
 import time
@@ -17,7 +18,7 @@ symbols = {row[2]: int(row[0], 16)
 game = symbols['game']
 race = game + play
 frames = symbols['m_fg'] + count
-log = BUILD / 'acceptance.log'
+log = BUILD / os.getenv('GYRO_LOG', 'acceptance.log')
 
 
 def wait(condition, timeout=4):
@@ -90,14 +91,15 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
                           (440, 34, 2), (400, 322, 3)]:
         vm.qmp('stop')
         for off, value in [(x, px), (y, py), (vx, 0), (vy, 0)]:
-            vm.write(race + off, int.from_bytes(struct.pack('<f', value), 'little'))
+            bits = int.from_bytes(struct.pack('<f', value), 'little')
+            vm.write(race + off, bits)
         before = vm.read(race + stamp)
         vm.qmp('cont')
         wait(lambda: vm.read(race + states + 4) == state)
     wait(lambda: vm.read(game) == 3)
     assert before <= vm.read(race + finish) == vm.read(race + stamp)
     assert vm.read(race + states + 8) == 1
-    print('PASS: two laps and finish timestamp with checkpoint placement', flush=True)
+    print('PASS: two laps and finish frame via checkpoints', flush=True)
     key(vm, '9', True)
     key(vm, '9', False)
     wait(lambda: '[SOFT RESET]' in log.read_text())
@@ -114,7 +116,7 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
         time.sleep(duration)
         delta = vm.read(frames) - first
         elapsed = time.monotonic() - start
-        print(f'{delta} foreground IRQs in {elapsed:.2f}s: {delta/elapsed:.2f} Hz',
+        print(f'{delta} IRQs in {elapsed:.2f}s: {delta/elapsed:.2f} Hz',
               flush=True)
         assert 40 < delta / elapsed < 65
     assert 'ADMA Send' in log.read_text()

@@ -36,6 +36,7 @@ typedef struct GyroVDMA {
     MemoryRegion io;
     qemu_irq irq;
     QEMUTimer *timer;
+    int64_t deadline;
     uint8_t *ddr;
     uint32_t control, status, park, width, height, stride, addr[3];
     unsigned frame, count;
@@ -110,7 +111,11 @@ static void video_tick(void *opaque)
         s->control &= ~RUN;
     }
     if (s->control & RUN) {
-        timer_mod(s->timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + FRAME_NS);
+        int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+
+        /* Keep the pixel clock phase across host rendering delays. */
+        s->deadline += (1 + (now - s->deadline) / FRAME_NS) * FRAME_NS;
+        timer_mod(s->timer, s->deadline);
     } else {
         s->status |= HALTED;
     }
@@ -193,7 +198,8 @@ static void video_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
     case VSIZE:
         s->height = val & 0x1fff;
         if ((s->control & RUN) && !timer_pending(s->timer)) {
-            timer_mod(s->timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + FRAME_NS);
+            s->deadline = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + FRAME_NS;
+            timer_mod(s->timer, s->deadline);
         }
         break;
     }

@@ -13,7 +13,8 @@ data = pulse * 10
 
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / 'pulses.wav'
-    out = f'wav,id=sink,path={path},out.frequency=8000,out.channels=2,out.format=u8'
+    out = (f'wav,id=sink,path={path},out.frequency=8000,'
+           'out.channels=2,out.format=u8')
     with board('-audiodev', out, '-machine', 'audiodev=sink') as vm:
         vm.cmd(f'write {DDR:#x} {len(data)} 0x{data.hex()}')
         vm.write(DMA + 24, DDR)
