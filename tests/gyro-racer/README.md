@@ -121,3 +121,12 @@ for four seconds and requires three successful callback transfers.
 The sink drains one four-byte word every 500 microseconds. DMA reset
 also flushes the simulated FIFO. The source must be aligned DDR.
 Only the GPIO thresholds are visible to software. No host audio is opened.
+
+### Foreground and sprites
+
+Run `python3 -B tests/gyro-racer/layers.py` with Pixman. The two scanouts
+sample DDR independently. The mixer selects foreground, background, then
+black, treating any nonzero alpha as opaque. The sprite engine clears old
+rectangles and writes whole tiles in table order, including transparent
+pixels. For safety it clips at the screen edges. Commands finish within
+the MMIO write, so there is no observable busy interval or bus contention.

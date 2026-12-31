@@ -207,9 +207,115 @@ static const MemoryRegionOps video_mmio = {
     .valid = { .min_access_size = 4, .max_access_size = 4 },
 };
 
+/* The sprite engine writes DDR before scanout, including transparent pixels. */
+typedef struct GyroSprites {
+    MemoryRegion io;
+    uint8_t *ddr;
+    uint32_t regs[6];
+    uint32_t previous[32];
+} GyroSprites;
+
+static bool in_ddr(uint64_t addr, unsigned length)
+{
+    return addr >= DDR_BASE && addr + length <= DDR_BASE + DDR_SIZE;
+}
+
+static void sprite_tile(GyroSprites *s, uint32_t entry, bool clear)
+{
+    unsigned side = entry & BIT(31) ? 32 : 16;
+    unsigned x = extract32(entry, 0, 12);
+    unsigned y = extract32(entry, 12, 12);
+    unsigned index = extract32(entry, 24, 7);
+    uint64_t tile = (uint64_t)s->regs[side == 16 ? 2 : 3] +
+                    index * side * side * 2;
+    uint8_t row[64] = {};
+
+    if (x >= WIDTH || y >= HEIGHT ||
+        (!clear && !in_ddr(tile, side * side * 2))) {
+        return;
+    }
+    for (unsigned i = 0; i < side && y + i < HEIGHT; i++) {
+        unsigned bytes = MIN(side, WIDTH - x) * 2;
+        hwaddr dest = s->regs[5] + ((y + i) * WIDTH + x) * 2;
+
+        if (!clear) {
+            memcpy(row, s->ddr + (tile - DDR_BASE) + i * side * 2, bytes);
+        }
+        address_space_write(&address_space_memory, dest, MEMTXATTRS_UNSPECIFIED,
+                            row, bytes);
+    }
+}
+
+static void sprite_draw(GyroSprites *s)
+{
+    if (!in_ddr(s->regs[4], sizeof(s->previous)) ||
+        !in_ddr(s->regs[5], WIDTH * HEIGHT * 2)) {
+        return;
+    }
+    for (int i = 0; i < ARRAY_SIZE(s->previous); i++) {
+        sprite_tile(s, s->previous[i], true);
+    }
+    for (int i = 0; i < ARRAY_SIZE(s->previous); i++) {
+        s->previous[i] = ldl_le_p(s->ddr + (s->regs[4] - DDR_BASE) + 4 * i);
+    }
+    for (int i = 0; i < ARRAY_SIZE(s->previous); i++) {
+        sprite_tile(s, s->previous[i], false);
+    }
+    if (s->regs[0] & 2) {
+        s->regs[1] |= 4;
+    }
+}
+
+static uint64_t sprite_read(void *opaque, hwaddr off, unsigned size)
+{
+    GyroSprites *s = opaque;
+
+    return s->regs[off / 4] >> (8 * (off % 4));
+}
+
+static void sprite_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
+{
+    GyroSprites *s = opaque;
+
+    if (off == 0) {
+        s->regs[0] = val & 2;
+        if (val & 4) {
+            s->regs[1] &= ~4;
+        }
+        if (val & 1) {
+            sprite_draw(s);
+        }
+    } else if (off >= 8) {
+        s->regs[off / 4] = deposit32(s->regs[off / 4], 8 * (off % 4),
+                                     size * 8, val);
+    }
+}
+
+static void sprite_reset(void *opaque)
+{
+    GyroSprites *s = opaque;
+
+    memset(s->regs, 0, sizeof(s->regs));
+    memset(s->previous, 0xff, sizeof(s->previous));
+}
+
+static const MemoryRegionOps sprite_ops = {
+    .read = sprite_read,
+    .write = sprite_write,
+    .endianness = DEVICE_LITTLE_ENDIAN,
+    .valid = { .min_access_size = 1, .max_access_size = 4 },
+};
+
 void gyro_video_init(MemoryRegion *ram, DeviceState *intc)
 {
     GyroDisplay *d = g_new0(GyroDisplay, 1);
+    GyroSprites *sprites = g_new0(GyroSprites, 1);
+
+    sprites->ddr = memory_region_get_ram_ptr(ram);
+    memory_region_init_io(&sprites->io, NULL, &sprite_ops, sprites,
+                          "gyro.sprites", sizeof(sprites->regs));
+    memory_region_add_subregion(get_system_memory(), 0x44a00000, &sprites->io);
+    qemu_register_reset(sprite_reset, sprites);
 
 #ifdef CONFIG_PIXMAN
     d->con = graphic_console_init(NULL, 0, &video_ops, d);
