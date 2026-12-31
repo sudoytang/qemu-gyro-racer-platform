@@ -152,3 +152,15 @@ reversed orientation. Opposite keys cancel. Release to recenter. An angle
 reset clears that player's held directions until the next press. System
 reset clears all controls. Z, drift and physical calibration are not
 simulated. Only WASD reaches PS/2. The receive queue holds 32 bytes.
+
+### Optional output
+
+The default remains silent. To connect a host backend, for example on
+a PulseAudio-enabled build, use `-audiodev pa,id=sink` with
+`-M nexys4ddr-gyro-racer,audiodev=sink`. Run
+`python3 -B tests/gyro-racer/sound.py` for a headless test. It sends
+ten synthetic pulses through QEMU's WAV backend and compares both stereo
+channels with the 8 kHz unsigned mono input. Host buffering is bounded
+to 2048 bytes before QEMU mixing. Excess samples are dropped if the host
+stalls. Underruns emit 0x80. DMA reset discards queued device samples
+but cannot recall audio already delivered to the host.

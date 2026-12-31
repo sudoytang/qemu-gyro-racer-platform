@@ -84,7 +84,7 @@ static void audio_tick(void *opaque)
             audio_fill(s);
         }
         s->deadline += WORD_NS;
-        if (!s->used && (!s->voice || s->pending == sizeof(s->output))) {
+        if (!s->used && (!s->voice || s->pending + 4 > sizeof(s->output))) {
             /* Skip any remaining silent beats after a large clock jump. */
             s->deadline = MAX(s->deadline, now + WORD_NS);
             break;
