@@ -55,11 +55,21 @@ with board() as vm:
     vm.write(FG + 0x60, dest + 0x100000)
     vm.write(table, 0xff00ff00)
     vm.write(FG + 0x28, 1)
+    assert vm.read(FG + 0x28) == 1
     vm.step(FRAME)
+    assert vm.read(FG + 0x28) == 0x10001
     assert screen(vm)[:3] == blue
     vm.write(FG + 0x28, 0)
     vm.step(FRAME)
     assert screen(vm)[:3] == green
+    # Circular mode visits all stores. READSTR tracks the displayed
+    # frame, while READREF retains the parking request.
+    vm.write(FG + 0x64, dest + 0x200000)
+    vm.write(FG, 0x11003)
+    for index, color in [(1, blue), (2, red), (0, green)]:
+        vm.step(FRAME)
+        assert vm.read(FG + 0x28) == index << 16
+        assert screen(vm)[:3] == color
     vm.qmp('system_reset')
     assert vm.read(SPR + 20) == 0
 print('PASS: sprite table, clipping, alpha, priority, parking and IRQ phase')

@@ -39,7 +39,7 @@ typedef struct GyroVDMA {
     int64_t deadline;
     uint8_t *ddr;
     uint32_t control, status, park, width, height, stride, addr[3];
-    unsigned frame, count;
+    unsigned current, next, count;
     GyroDisplay *display;
     unsigned layer;
 } GyroVDMA;
@@ -86,7 +86,7 @@ static void render(GyroVDMA *s, const uint8_t *src)
 static void video_tick(void *opaque)
 {
     GyroVDMA *s = opaque;
-    unsigned index = (s->control & CIRCULAR) ? s->frame : s->park;
+    unsigned index = (s->control & CIRCULAR) ? s->next : s->park;
     unsigned threshold = extract32(s->control, 16, 8);
     uint64_t size = (HEIGHT - 1) * s->stride + WIDTH * 2;
 
@@ -98,7 +98,8 @@ static void video_tick(void *opaque)
         s->status |= DECODE | ERROR;
     } else {
         render(s, s->ddr + (s->addr[index] - DDR_BASE));
-        s->frame = (index + 1) % 3;
+        s->current = index;
+        s->next = (index + 1) % 3;
         if (++s->count >= MAX(1u, threshold)) {
             s->count = 0;
             s->status |= IOC;
@@ -129,7 +130,7 @@ static void video_reset(void *opaque)
     timer_del(s->timer);
     s->control = 0x10002;
     s->status = HALTED;
-    s->frame = s->count = s->park = 0;
+    s->current = s->next = s->count = s->park = 0;
     s->width = s->height = s->stride = 0;
     memset(s->addr, 0, sizeof(s->addr));
     video_irq(s);
@@ -148,7 +149,7 @@ static uint64_t video_read(void *opaque, hwaddr off, unsigned size)
     case VERSION:
         return 0x63000000;
     case PARK:
-        return s->park | ((s->control & CIRCULAR ? s->frame : s->park) << 16);
+        return s->park | (s->current << 16);
     case HSIZE:
         return s->width;
     case VSIZE:
