@@ -86,7 +86,7 @@ static void gyro_init(MachineState *machine)
     sysbus_connect_irq(SYS_BUS_DEVICE(uart), 0, qdev_get_gpio_in(intc, 0));
 
     gyro_video_init(machine->ram, intc);
-    gyro_audio_init(machine->ram);
+    gyro_audio_init(machine->ram, machine->audiodev);
     sysbus_create_simple("gyro-input", -1, qdev_get_gpio_in(intc, 2));
 
     /* No Linux command line, DTB or address translation on this board. */
@@ -116,6 +116,7 @@ static void gyro_class_init(MachineClass *mc)
 {
     mc->desc = "Nexys 4 DDR Gyro Racer (little endian)";
     mc->init = gyro_init;
+    machine_add_audiodev_property(mc);
     mc->default_ram_id = "gyro.ddr";
     mc->default_ram_size = DDR_SIZE;
 }
