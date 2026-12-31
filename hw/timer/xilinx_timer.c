@@ -176,15 +176,17 @@ timer_write(void *opaque, hwaddr addr,
     switch (addr) 
     {
         case R_TCSR:
-            if (value & TCSR_TINT)
-                value &= ~TCSR_TINT;
-
+            /* TINT is write-one-to-clear, independent of ENIT. */
+            value = (value & ~TCSR_TINT) |
+                    (xt->regs[R_TCSR] & ~value & TCSR_TINT);
             xt->regs[addr] = value & 0x7ff;
+            ptimer_transaction_begin(xt->ptimer);
             if (value & TCSR_ENT) {
-                ptimer_transaction_begin(xt->ptimer);
                 timer_enable(xt);
-                ptimer_transaction_commit(xt->ptimer);
+            } else {
+                ptimer_stop(xt->ptimer);
             }
+            ptimer_transaction_commit(xt->ptimer);
             break;
  
         default:

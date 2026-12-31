@@ -26,6 +26,19 @@ with board() as vm:
     assert vm.read(intc + 4) == 2
     vm.write(intc + 12, 2)
     assert vm.read(intc + 4) == 2  # Level remains high.
+    vm.write(timer, 0x92)  # Mask the timer without acknowledging TINT.
+    vm.write(intc + 12, 2)
+    assert vm.read(intc + 4) == 0
+    assert vm.read(timer) & 0x100
+    vm.write(timer, 0xd2)
+    assert vm.read(intc + 4) == 2
+    vm.write(timer, 0x152)  # Stop and acknowledge the timer.
+    vm.write(intc + 12, 2)
+    vm.step(200000000)
+    assert vm.read(intc + 4) == 0
+    vm.write(timer, 0xd2)
+    vm.step(100000000)
+    assert vm.read(intc + 4) == 2
     vm.qmp('system_reset')
     vm.step(200000000)
     assert vm.read(timer) == vm.read(intc) == vm.read(intc + 28) == 0
