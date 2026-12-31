@@ -1,0 +1,89 @@
+# Gyro Racer development checks
+
+## ML605 smoke test (issue #2)
+
+From the QEMU v10.0.13 checkout root, with the prerequisites below on PATH:
+
+```sh
+python3 tests/gyro-racer/smoke.py
+```
+
+On the prepared ECE532 cloud machine, run `source /workspace/.ece532/activate`
+first in Bash. On a fresh Debian 13 host install build-essential, git,
+pkg-config, python3, python3-venv, ninja-build, meson, libglib2.0-dev,
+libpixman-1-dev, libfdt-dev and zlib1g-dev. Allow Git access to GitLab
+for QEMU's pinned Meson subprojects on first configure.
+
+For the guest, only GNU as and ld are needed. Set `CROSS_COMPILE` to an
+installed tool prefix (default `microblazeel-elf-`). To build these tools
+from a verified GNU Binutils 2.44 release, install flex, bison and m4,
+then run from an empty directory next to the extracted source:
+
+```sh
+../binutils-2.44/configure --target=microblazeel-elf --prefix="$HOME/mb" \
+  --disable-nls --disable-werror --disable-gdb --disable-gprof \
+  --disable-sim --disable-gprofng --disable-libctf
+make -j4 MAKEINFO=true all-gas all-ld all-binutils
+make MAKEINFO=true install-gas install-ld install-binutils
+export PATH="$HOME/mb/bin:$PATH"
+```
+
+The runner configures only microblazeel-softmmu and runs Ninja on every
+invocation (override parallelism with `JOBS`). It always executes
+`build/gyro/qemu-system-microblazeel` by absolute path. It links a fresh
+little-endian ELF at zero and uses the generic loader to set CPU 0's PC.
+The guest multiplies 6 by 7, converts the product to decimal and sends a
+line via the ML605 16550 at 0x83e01000. See
+`hw/microblaze/petalogix_ml605_mmu.c`. The Nexys UARTLite has another
+address and protocol. This test requires neither a game BSP nor a C++ compiler.
+
+Expect `PASS: ML605 UART reported 42` and exit status 0. The disconnected
+NIC warning and termination signal after capture are expected. The default
+10-second deadline covers guest execution only. These checks must each
+return nonzero after a successful build:
+
+```sh
+python3 tests/gyro-racer/smoke.py --expected 43
+python3 tests/gyro-racer/smoke.py --timeout 0
+```
+
+## Board specification (issue #1)
+
+See [the hardware map](hardware.md). With both reference repositories
+checked out beside QEMU, verify the tables from the QEMU root:
+
+```sh
+python3 tests/gyro-racer/check_map.py
+```
+
+## Gyro Racer machine (issue #4)
+
+```sh
+python3 -B tests/gyro-racer/board.py
+build/gyro/qemu-system-microblazeel -M nexys4ddr-gyro-racer \
+    -display none -serial stdio -monitor none -kernel build/gyro/hello.elf
+```
+
+The first command builds the local emulator and hello.elf, checks the UART
+line on cold boot and after a monitor reset, and rejects a non-ELF input.
+The second command runs interactively until terminated. The ELF entry is
+used on every reset. Without a kernel the reset address is zero. RAM is
+fixed at 128 MiB of DDR plus the two BRAM regions. The test executes from
+DDR and checks the last word and first byte of that word in each memory.
+
+The CPU uses QEMU 10.0.13's latest MicroBlaze revision (10.0). The FPGA
+uses 11.0. The test exercises hardware multiply including the high half,
+divide, barrel shift, byte and halfword swaps, extended floating point,
+pattern comparison and the MSR PVR presence bit. Cache maintenance is tested
+for execution only. The model has no cycle-accurate cache. PVR is disabled
+on the board, so software must not rely on direct PVR contents.
+
+For the game replace the kernel path with
+`../ece532_game_logic/build/game.elf` after following that checkout's
+`bsp/README.md`. At this phase the device list ends at UARTLite.
+Expect the vector dump and `memory test ok!` followed by background VDMA
+initialization failure 0x15 (XST_DEVICE_BUSY). In xilinx-v2018.3
+xaxivdma.c, a major version below 3 forces scatter/gather even with
+HasSG=0. The absent version register at 0x44a2002c reads as zero and the
+status register advertises neither idle nor halted. Implement both
+registers in the VDMA phase. Timer, INTC and input are also pending.
