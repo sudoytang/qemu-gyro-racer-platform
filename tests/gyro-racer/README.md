@@ -87,3 +87,13 @@ xaxivdma.c, a major version below 3 forces scatter/gather even with
 HasSG=0. The absent version register at 0x44a2002c reads as zero and the
 status register advertises neither idle nor halted. Implement both
 registers in the VDMA phase. Timer, INTC and input are also pending.
+
+### Timer and interrupts
+
+After smoke.py, run `python3 -B tests/gyro-racer/irq.py`. The dual timer
+runs at 100 MHz. IRQ 1 is level sensitive, so clear TINT before IAR.
+The CPU configuration (C_USE_INTERRUPT=2) supports fast interrupts.
+The game uses XIntc_Connect and registers XIntc_InterruptHandler through
+Xil_ExceptionRegisterHandler at the ordinary 0x10 vector. It does not
+select fast vectors. The bare-metal probe exercises that normal entry and
+rtid, while qtest checks the virtual clock at the expiry boundary.
