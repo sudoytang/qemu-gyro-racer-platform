@@ -25,3 +25,8 @@ config XLNX_ZYNQMP_PMU
     default y
     depends on MICROBLAZE
     select XLNX_ZYNQMP
+
+config NEXYS4DDR_GYRO_RACER
+    bool
+    depends on MICROBLAZE
+    select XILINX
