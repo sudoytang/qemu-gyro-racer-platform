@@ -6,6 +6,7 @@
 #include "hw/irq.h"
 #include "hw/qdev-core.h"
 #include "exec/address-spaces.h"
+#include "exec/memory.h"
 #include "system/reset.h"
 #ifdef CONFIG_PIXMAN
 #include "ui/console.h"

@@ -97,3 +97,14 @@ The game uses XIntc_Connect and registers XIntc_InterruptHandler through
 Xil_ExceptionRegisterHandler at the ordinary 0x10 vector. It does not
 select fast vectors. The bare-metal probe exercises that normal entry and
 rtid, while qtest checks the virtual clock at the expiry boundary.
+
+### Background scanout
+
+Use a Pixman build for `python3 -B tests/gyro-racer/video.py`. For a
+pre-existing minimal build run `(cd build/gyro && sh config.status --enable-pixman)`
+and rebuild with smoke.py. No window system is required. Without Pixman the
+registers and frame IRQs still run, but there is no graphic console.
+The fixed 800x600 mode reads ABGR4444 pixels only from DDR, once per
+1056x628 pixel clocks at 40 MHz. The model covers direct MM2S, three
+stores, parking, circular mode and frame-count interrupts. It does not
+implement scatter/gather, delay interrupts or stream-level backpressure.
