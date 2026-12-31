@@ -62,8 +62,10 @@ The foreground XCI ends in axi_vdma_0_0 and the background in axi_vdma_1_0.
 The recovered xparameters.h maps BG to DeviceId 0 and IRQ 3 and FG0 to
 DeviceId 1 and IRQ 4, matching registerAllIntrs() and the final BD.
 Do not infer IRQ order from addresses or filenames. No sprite or audio IRQ
-enters the concat. C_HAS_FAST=1 and CPU C_USE_INTERRUPT=2 need an entry-path
-test against G intc.cpp (XIntc_Connect and the exception handler).
+enters the concat. The hardware supports fast interrupts (C_HAS_FAST=1 and
+CPU C_USE_INTERRUPT=2). G intc.cpp uses XIntc_Connect and the ordinary
+exception handler. The irq.py and audio-bsp.sh tests cover entry via
+0x10 and return from the timer handler.
 
 ## Clocks, CPU and reset
 

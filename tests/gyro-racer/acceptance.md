@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+
 # Gyro Racer acceptance record
 
 Follow the [test instructions](README.md#end-to-end-acceptance) for the
@@ -67,6 +69,12 @@ instances. These observations are specific to this cloud machine.
 | 3150df4 | 120 s | 6905 | 57.54 | Before preserving scanout phase |
 | 1cc2c2f | 30 s | 1808 | 60.27 | Concurrent game instance |
 | 1cc2c2f | 60 s | 3618 | 60.30 | Concurrent instances for part of the run |
+| 1cc2c2f | 180 s | 10855 | 60.30 | Same VM, second window |
+| d135624 | 30 s | 1807 | 60.23 | Concurrent VM, PS/2 driving test |
+
+The consecutive 60 and 180 second windows ran without a crash, a guest
+status error or an extra restart. This was a four-minute title screen
+check after gameplay and soft reset. It was not an endurance race.
 
 The earlier timer scheduled each next frame relative to callback
 completion. Preserving the clock phase removed that systematic drift.
