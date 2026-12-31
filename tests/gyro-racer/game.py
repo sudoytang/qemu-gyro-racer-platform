@@ -47,6 +47,13 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     assert '[init_all] success.' in log.read_text()
     assert 'FAILED' not in log.read_text()
     assert vm.read(game) == 0
+    vm.qmp('stop')
+    timer = 0x41c00008
+    frozen = vm.read(timer), vm.read(frames)
+    time.sleep(.15)
+    assert frozen == (vm.read(timer), vm.read(frames))
+    vm.qmp('cont')
+    wait(lambda: vm.read(frames) > frozen[1])
     title = screen(vm)
     assert len(set(title)) > 8
     tap('up')

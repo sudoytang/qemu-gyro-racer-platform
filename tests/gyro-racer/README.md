@@ -165,3 +165,43 @@ channels with the 8 kHz unsigned mono input. Host buffering is bounded
 to 2048 bytes before QEMU mixing. Excess samples are dropped if the host
 stalls. Underruns emit 0x80. DMA reset discards queued device samples
 but cannot recall audio already delivered to the host.
+
+### End-to-end acceptance
+
+Use the game and hardware checkouts next to QEMU. Build the game with
+its standalone BSP first. Run from the QEMU root with the cross tools
+and QEMU build dependencies on PATH.
+
+```sh
+for test in check_map smoke board irq video layers controls audio sound
+do
+    python3 -B "tests/gyro-racer/$test.py" || exit 1
+done
+bash tests/gyro-racer/audio-bsp.sh
+bash tests/gyro-racer/game.sh 30
+```
+
+The last command uses the guest compiler to extract field offsets, then
+runs the unmodified game ELF under TCG. It checks startup, pause and
+resume, menu pixels, controller binding, two-player collision, PS/2
+driving, checkpoint progress, finish timing and a soft restart. The
+test injects ordinary input through QMP. Only the lap test places the
+car at map 0 checkpoints via qtest while the VM is stopped. It clears
+velocity there, leaving race state and timers to the guest. This does
+not exercise an autonomous drive around the entire track.
+
+Arguments to game.sh are consecutive pacing windows in seconds after
+the software restart. The default is three seconds. The foreground
+interrupt count measures delivered frames, not physical screen refresh
+or the number of updates the game finishes. The serial log is saved in
+`build/gyro/acceptance.log` by default. Set GYRO_LOG to another filename
+when running simultaneous instances. Compile the layout once before
+starting concurrent tests. Subsequent runs can reuse it with
+
+```sh
+GYRO_LOG=second.log python3 -B tests/gyro-racer/game.py \
+    ../ece532_game_logic/build/game.elf 60 180
+```
+
+Re-run game.sh after changing the game checkout or rebuilding its ELF.
+See [the acceptance record](acceptance.md) for the tested revisions.
