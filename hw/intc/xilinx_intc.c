@@ -214,10 +214,19 @@ static const Property xilinx_intc_properties[] = {
     DEFINE_PROP_UINT32("kind-of-intr", XpsIntc, c_kind_of_intr, 0),
 };
 
+static void xilinx_intc_reset(DeviceState *dev)
+{
+    XpsIntc *p = XILINX_INTC(dev);
+
+    memset(p->regs, 0, sizeof(p->regs));
+    update_irq(p);
+}
+
 static void xilinx_intc_class_init(ObjectClass *klass, void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
+    device_class_set_legacy_reset(dc, xilinx_intc_reset);
     dc->realize = xilinx_intc_realize;
     device_class_set_props(dc, xilinx_intc_properties);
 }

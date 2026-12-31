@@ -42,6 +42,8 @@ static void gyro_init(MachineState *machine)
     MemoryRegion *mem = get_system_memory();
     GyroBoot *boot = g_new0(GyroBoot, 1);
     DeviceState *cpu = qdev_new(TYPE_MICROBLAZE_CPU);
+    DeviceState *intc = qdev_new("xlnx.xps-intc");
+    DeviceState *timer = qdev_new("xlnx.xps-timer");
     DeviceState *uart = qdev_new(TYPE_XILINX_UARTLITE);
 
     if (machine->ram_size != DDR_SIZE) {
@@ -65,10 +67,24 @@ static void gyro_init(MachineState *machine)
     memory_region_add_subregion(mem, DDR_BASE, machine->ram);
     memory_region_add_subregion(mem, AXI_BASE, &boot->axi);
 
+    qdev_prop_set_enum(intc, "endianness", ENDIAN_MODE_LITTLE);
+    qdev_prop_set_uint32(intc, "kind-of-intr", 0xffffffc1);
+    sysbus_realize_and_unref(SYS_BUS_DEVICE(intc), &error_fatal);
+    sysbus_mmio_map(SYS_BUS_DEVICE(intc), 0, 0x41200000);
+    sysbus_connect_irq(SYS_BUS_DEVICE(intc), 0,
+                       qdev_get_gpio_in(cpu, MB_CPU_IRQ));
+
+    qdev_prop_set_enum(timer, "endianness", ENDIAN_MODE_LITTLE);
+    qdev_prop_set_uint32(timer, "clock-frequency", 100000000);
+    sysbus_realize_and_unref(SYS_BUS_DEVICE(timer), &error_fatal);
+    sysbus_mmio_map(SYS_BUS_DEVICE(timer), 0, 0x41c00000);
+    sysbus_connect_irq(SYS_BUS_DEVICE(timer), 0, qdev_get_gpio_in(intc, 1));
+
     qdev_prop_set_enum(uart, "endianness", ENDIAN_MODE_LITTLE);
     qdev_prop_set_chr(uart, "chardev", serial_hd(0));
     sysbus_realize_and_unref(SYS_BUS_DEVICE(uart), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(uart), 0, UART_BASE);
+    sysbus_connect_irq(SYS_BUS_DEVICE(uart), 0, qdev_get_gpio_in(intc, 0));
 
     /* No Linux command line, DTB or address translation on this board. */
     if (machine->kernel_filename) {

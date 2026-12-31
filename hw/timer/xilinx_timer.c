@@ -268,10 +268,27 @@ static const Property xilinx_timer_properties[] = {
     DEFINE_PROP_UINT8("one-timer-only", XpsTimerState, one_timer_only, 0),
 };
 
+static void xilinx_timer_reset(DeviceState *dev)
+{
+    XpsTimerState *t = XILINX_TIMER(dev);
+
+    for (unsigned i = 0; i < num_timers(t); i++) {
+        struct xlx_timer *xt = &t->timers[i];
+
+        ptimer_transaction_begin(xt->ptimer);
+        ptimer_stop(xt->ptimer);
+        ptimer_set_count(xt->ptimer, 0);
+        ptimer_transaction_commit(xt->ptimer);
+        memset(xt->regs, 0, sizeof(xt->regs));
+    }
+    timer_update_irq(t);
+}
+
 static void xilinx_timer_class_init(ObjectClass *klass, void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
+    device_class_set_legacy_reset(dc, xilinx_timer_reset);
     dc->realize = xilinx_timer_realize;
     device_class_set_props(dc, xilinx_timer_properties);
 }
