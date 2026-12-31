@@ -68,4 +68,54 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     time.sleep(.55)
     key(vm, 'l', False)
     key(vm, 'f', False)
-    print(position(x), position(x, 1), position(vx), position(vx, 1))
+    assert position(x) > 400 and position(x, 1) < 440
+    assert 18 < position(x, 1) - position(x) < 24
+    assert abs(position(vx) - position(vx, 1)) < .25
+    print('PASS: opposing tilt inputs and car collision', flush=True)
+    tap('8')
+    tap('8')
+    assert vm.read(game) == 0
+    tap('up')
+    tap('ret')
+    assert vm.read(game) == 2 and not vm.read(race + second) & 1
+    key(vm, 'k', True)
+    wait(lambda: vm.read(race + states + 4) == 1)
+    key(vm, 'k', False)
+    assert position(y) > 300
+    print('PASS: one-player driving and start line', flush=True)
+
+    # Place the car on map 0 triggers. The guest still owns lap state,
+    # frame counters, collision logic and the transition to results.
+    for px, py, state in [(440, 34, 2), (400, 322, 1),
+                          (440, 34, 2), (400, 322, 3)]:
+        vm.qmp('stop')
+        for off, value in [(x, px), (y, py), (vx, 0), (vy, 0)]:
+            vm.write(race + off, int.from_bytes(struct.pack('<f', value), 'little'))
+        before = vm.read(race + stamp)
+        vm.qmp('cont')
+        wait(lambda: vm.read(race + states + 4) == state)
+    wait(lambda: vm.read(game) == 3)
+    assert before <= vm.read(race + finish) == vm.read(race + stamp)
+    assert vm.read(race + states + 8) == 1
+    print('PASS: two laps and finish timestamp with checkpoint placement', flush=True)
+    key(vm, '9', True)
+    key(vm, '9', False)
+    wait(lambda: '[SOFT RESET]' in log.read_text())
+    key(vm, '9', True)
+    key(vm, '9', False)
+    wait(lambda: log.read_text().count('Starting Game loop!') >= 2)
+    time.sleep(.4)
+    assert vm.read(game) == 0
+    assert vm.read(game + bindings) == 0
+    print('PASS: software restart', flush=True)
+    for duration in map(int, sys.argv[2:] or ['3']):
+        start = time.monotonic()
+        first = vm.read(frames)
+        time.sleep(duration)
+        delta = vm.read(frames) - first
+        elapsed = time.monotonic() - start
+        print(f'{delta} foreground IRQs in {elapsed:.2f}s: {delta/elapsed:.2f} Hz',
+              flush=True)
+        assert 40 < delta / elapsed < 65
+    assert 'ADMA Send' in log.read_text()
+    assert 'Status Error' not in log.read_text()
