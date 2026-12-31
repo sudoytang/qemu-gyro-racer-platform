@@ -24,6 +24,14 @@ enum {
     HALTED = 1, INTERNAL = 16, DECODE = 64, IOC = 0x1000, ERROR = 0x4000,
 };
 
+typedef struct GyroDisplay {
+#ifdef CONFIG_PIXMAN
+    QemuConsole *con;
+    uint16_t pixels[2][HEIGHT][WIDTH];
+#endif
+    bool active[2];
+} GyroDisplay;
+
 typedef struct GyroVDMA {
     MemoryRegion io;
     qemu_irq irq;
@@ -31,9 +39,8 @@ typedef struct GyroVDMA {
     uint8_t *ddr;
     uint32_t control, status, park, width, height, stride, addr[3];
     unsigned frame, count;
-#ifdef CONFIG_PIXMAN
-    QemuConsole *con;
-#endif
+    GyroDisplay *display;
+    unsigned layer;
 } GyroVDMA;
 
 static void video_irq(GyroVDMA *s)
@@ -46,19 +53,28 @@ static const GraphicHwOps video_ops = {};
 
 static void render(GyroVDMA *s, const uint8_t *src)
 {
-    DisplaySurface *surface = qemu_console_surface(s->con);
+    GyroDisplay *d = s->display;
+    DisplaySurface *surface = qemu_console_surface(d->con);
 
+    d->active[s->layer] = src != NULL;
     for (int y = 0; y < HEIGHT; y++) {
         uint32_t *dst = surface_data(surface) + y * surface_stride(surface);
 
+        if (src) {
+            memcpy(d->pixels[s->layer][y], src + y * s->stride, WIDTH * 2);
+        }
         for (int x = 0; x < WIDTH; x++) {
-            /* Game pixels are little-endian ABGR4444. */
-            unsigned p = src ? lduw_le_p(src + y * s->stride + 2 * x) : 0;
+            /* vid_to_vga_mixer treats any nonzero alpha as opaque. */
+            unsigned p = d->active[1] ? le16_to_cpu(d->pixels[1][y][x]) : 0;
 
-            dst[x] = ((p & 15) << 16 | (p & 240) << 4 | ((p >> 8) & 15)) * 17;
+            if (!(p & 0xf000)) {
+                p = d->active[0] ? le16_to_cpu(d->pixels[0][y][x]) : 0;
+            }
+            dst[x] = (p & 0xf000) ?
+                ((p & 15) << 16 | (p & 240) << 4 | ((p >> 8) & 15)) * 17 : 0;
         }
     }
-    dpy_gfx_update(s->con, 0, 0, WIDTH, HEIGHT);
+    dpy_gfx_update(d->con, 0, 0, WIDTH, HEIGHT);
 }
 #else
 static void render(GyroVDMA *s, const uint8_t *src)
@@ -193,16 +209,24 @@ static const MemoryRegionOps video_mmio = {
 
 void gyro_video_init(MemoryRegion *ram, DeviceState *intc)
 {
-    GyroVDMA *s = g_new0(GyroVDMA, 1);
+    GyroDisplay *d = g_new0(GyroDisplay, 1);
 
-    s->ddr = memory_region_get_ram_ptr(ram);
-    s->irq = qdev_get_gpio_in(intc, 3);
-    s->timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, video_tick, s);
 #ifdef CONFIG_PIXMAN
-    s->con = graphic_console_init(NULL, 0, &video_ops, s);
-    qemu_console_resize(s->con, WIDTH, HEIGHT);
+    d->con = graphic_console_init(NULL, 0, &video_ops, d);
+    qemu_console_resize(d->con, WIDTH, HEIGHT);
 #endif
-    memory_region_init_io(&s->io, NULL, &video_mmio, s, "gyro.bg", 0x100);
-    memory_region_add_subregion(get_system_memory(), 0x44a20000, &s->io);
-    qemu_register_reset(video_reset, s);
+    for (int i = 0; i < 2; i++) {
+        GyroVDMA *s = g_new0(GyroVDMA, 1);
+
+        s->display = d;
+        s->layer = i;
+        s->ddr = memory_region_get_ram_ptr(ram);
+        s->irq = qdev_get_gpio_in(intc, 3 + i);
+        s->timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, video_tick, s);
+        memory_region_init_io(&s->io, NULL, &video_mmio, s,
+                              i ? "gyro.fg" : "gyro.bg", 0x100);
+        memory_region_add_subregion(get_system_memory(),
+                                    i ? 0x44a10000 : 0x44a20000, &s->io);
+        qemu_register_reset(video_reset, s);
+    }
 }
