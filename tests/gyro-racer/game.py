@@ -76,14 +76,18 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     tap('8')
     tap('8')
     assert vm.read(game) == 0
-    tap('up')
-    tap('ret')
+    # Return to options, select the PS/2 keyboard for car 0, and race.
+    for code in ('down', 'ret', 'up', 'up', 'up', 'right', 'right', 'ret'):
+        tap(code)
+    assert vm.read(game + bindings) == 8
+    for code in ('down', 'down', 'down', 'ret', 'down', 'ret'):
+        tap(code)
     assert vm.read(game) == 2 and not vm.read(race + second) & 1
-    key(vm, 'k', True)
+    key(vm, 's', True)
     wait(lambda: vm.read(race + states + 4) == 1)
-    key(vm, 'k', False)
+    key(vm, 's', False)
     assert position(y) > 300
-    print('PASS: one-player driving and start line', flush=True)
+    print('PASS: one-player PS/2 driving and start line', flush=True)
 
     # Place the car on map 0 triggers. The guest still owns lap state,
     # frame counters, collision logic and the transition to results.
