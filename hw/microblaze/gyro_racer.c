@@ -86,6 +86,7 @@ static void gyro_init(MachineState *machine)
     sysbus_connect_irq(SYS_BUS_DEVICE(uart), 0, qdev_get_gpio_in(intc, 0));
 
     gyro_video_init(machine->ram, intc);
+    gyro_audio_init(machine->ram);
 
     /* No Linux command line, DTB or address translation on this board. */
     if (machine->kernel_filename) {

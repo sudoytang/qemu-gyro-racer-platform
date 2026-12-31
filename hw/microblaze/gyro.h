@@ -8,5 +8,6 @@
 #define DDR_SIZE  (128 * MiB)
 
 void gyro_video_init(MemoryRegion *ram, DeviceState *intc);
+void gyro_audio_init(MemoryRegion *ram);
 
 #endif
