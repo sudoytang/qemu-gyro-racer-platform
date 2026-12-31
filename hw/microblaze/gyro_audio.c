@@ -16,6 +16,7 @@ enum {
 typedef struct GyroAudio {
     MemoryRegion dma, feedback;
     QEMUTimer *timer;
+    int64_t deadline;
     uint8_t *ddr;
     uint32_t control, status, source, length;
     uint32_t cursor, remaining;
@@ -48,16 +49,15 @@ static void audio_tick(void *opaque)
 {
     GyroAudio *s = opaque;
     int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
-    int64_t deadline = timer_expire_time_ns(s->timer);
 
     do {
         s->head = (s->head + 1) % FIFO_WORDS;
         s->used--;
         audio_fill(s);
-        deadline += WORD_NS;
-    } while (s->used && deadline <= now);
+        s->deadline += WORD_NS;
+    } while (s->used && s->deadline <= now);
     if (s->used) {
-        timer_mod(s->timer, deadline);
+        timer_mod(s->timer, s->deadline);
     }
 }
 
@@ -128,7 +128,8 @@ static void dma_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
         s->remaining = s->length;
         audio_fill(s);
         if (!timer_pending(s->timer)) {
-            timer_mod(s->timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + WORD_NS);
+            s->deadline = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + WORD_NS;
+            timer_mod(s->timer, s->deadline);
         }
         break;
     }

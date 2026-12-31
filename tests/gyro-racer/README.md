@@ -108,3 +108,16 @@ The fixed 800x600 mode reads ABGR4444 pixels only from DDR, once per
 1056x628 pixel clocks at 40 MHz. The model covers direct MM2S, three
 stores, parking, circular mode and frame-count interrupts. It does not
 implement scatter/gather, delay interrupts or stream-level backpressure.
+
+### Silent audio
+
+Run `python3 -B tests/gyro-racer/audio.py` for MM2S, FIFO and clock
+checks. With the adjacent ece532_game_logic BSP built, run
+`bash tests/gyro-racer/audio-bsp.sh` to link the real ADMAManager,
+TimerManager and INTC drivers with a zero-filled test buffer. Set
+GAME_ROOT or EMBEDDEDSW for nonstandard locations. This smoke test runs
+for four seconds and requires three successful callback transfers.
+
+The sink drains one four-byte word every 500 microseconds. DMA reset
+also flushes the simulated FIFO. The source must be aligned DDR.
+Only the GPIO thresholds are visible to software. No host audio is opened.
