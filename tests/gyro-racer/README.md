@@ -130,3 +130,25 @@ black, treating any nonzero alpha as opaque. The sprite engine clears old
 rectangles and writes whole tiles in table order, including transparent
 pixels. For safety it clips at the screen edges. Commands finish within
 the MMIO write, so there is no observable busy interval or bus contention.
+
+### Controls
+
+Run `python3 -B tests/gyro-racer/controls.py` to inject QMP key events.
+In a graphical build, focus the guest display and use these keys.
+
+| Keys | Function |
+|---|---|
+| Enter, arrows | Center and directional buttons, held until release |
+| W A S D | PS/2 set 2 keyboard, including F0 break prefixes |
+| I J K L | Gyro 0 up, left, down, right |
+| T F G H | Gyro 1 up, left, down, right |
+| 1 2 3 4 5 6 7 8 9 0 Z X C V B N | Toggle switches 0 through 15 |
+
+Switches 0/1 and 15/14 request reset/calibration for gyros 0 and 1.
+Switches 7/8 request menu/soft reset. The virtual sensors use signed
+16-bit readings of -500, 0 or +500, matching the button impulse after
+game scaling. They account for swapped axes and the second player's
+reversed orientation. Opposite keys cancel. Release to recenter. An angle
+reset clears that player's held directions until the next press. System
+reset clears all controls. Z, drift and physical calibration are not
+simulated. Only WASD reaches PS/2. The receive queue holds 32 bytes.

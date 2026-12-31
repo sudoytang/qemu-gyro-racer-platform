@@ -22,9 +22,15 @@ typedef struct InputRegisters {
     bool down[Q_KEY_CODE__MAX];
 } InputRegisters;
 
+typedef struct InputPort {
+    MemoryRegion io;
+    GyroInput *owner;
+    hwaddr base;
+} InputPort;
+
 struct GyroInput {
     SysBusDevice parent_obj;
-    MemoryRegion io[5];
+    InputPort ports[5];
     qemu_irq irq;
     InputRegisters r;
 };
@@ -107,13 +113,14 @@ static const QemuInputHandler handler = {
 
 static uint64_t input_read(void *opaque, hwaddr off, unsigned size)
 {
-    GyroInput *s = opaque;
+    InputPort *port = opaque;
+    GyroInput *s = port->owner;
     InputRegisters *r = &s->r;
-    unsigned id = off >= P2;
+    unsigned id = port->base == P2;
     unsigned axis = (off & 15) == 8 ? 2 : 0;
     uint8_t byte;
 
-    switch (off) {
+    switch (port->base + off) {
     case RESET:
         return r->reset;
     case CTRL:
@@ -154,10 +161,11 @@ static uint64_t input_read(void *opaque, hwaddr off, unsigned size)
 
 static void input_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
 {
-    GyroInput *s = opaque;
+    InputPort *port = opaque;
+    GyroInput *s = port->owner;
     InputRegisters *r = &s->r;
 
-    switch (off) {
+    switch (port->base + off) {
     case RESET:
         r->reset = val & 15;
         for (int i = 0; i < 2; i++) {
@@ -170,7 +178,7 @@ static void input_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
         break;
     case P1:
     case P2:
-        r->scratch[off == P2] = val;
+        r->scratch[port->base == P2] = val;
         break;
     case PS2:
         if (val == 10) {
@@ -206,9 +214,13 @@ static void input_realize(DeviceState *dev, Error **errp)
     GyroInput *s = GYRO_INPUT(dev);
 
     for (int i = 0; i < ARRAY_SIZE(bases); i++) {
-        memory_region_init_io(&s->io[i], OBJECT(s), &input_ops, s,
+        InputPort *port = &s->ports[i];
+
+        port->base = bases[i];
+        port->owner = s;
+        memory_region_init_io(&port->io, OBJECT(s), &input_ops, port,
                               "gyro.input", i ? 32 : 4);
-        sysbus_init_mmio(SYS_BUS_DEVICE(dev), &s->io[i]);
+        sysbus_init_mmio(SYS_BUS_DEVICE(dev), &port->io);
         sysbus_mmio_map(SYS_BUS_DEVICE(dev), i, bases[i]);
     }
     sysbus_init_irq(SYS_BUS_DEVICE(dev), &s->irq);
