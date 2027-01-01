@@ -41,6 +41,16 @@ def position(offset, player=0):
     return struct.unpack('<f', value.to_bytes(4, 'little'))[0]
 
 
+def place_car(px, py):
+    vm.qmp('stop')
+    for off, value in [(x, px), (y, py), (vx, 0), (vy, 0)]:
+        bits = int.from_bytes(struct.pack('<f', value), 'little')
+        vm.write(race + off, bits)
+    before = vm.read(race + stamp)
+    vm.qmp('cont')
+    return before
+
+
 with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     wait(lambda: 'Starting Game loop!' in log.read_text())
     wait(lambda: vm.read(frames) >= 10)
@@ -108,16 +118,25 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     assert car_y > 300 and abs(sprite_y - car_y) <= 4, (sprite_y, car_y)
     print('PASS: one-player PS/2 driving and start line', flush=True)
 
+    # Hold each direction for 120 frames. The limits are the last
+    # legal car origins for the 22x8 hitbox on track 0.
+    for code, axis, limit in [('d', x, 469), ('a', x, 373),
+                              ('w', y, 143), ('s', y, 550)]:
+        place_car(400, 300)
+        key(vm, code, True)
+        start = vm.read(race + stamp)
+        wait(lambda: vm.read(race + stamp) >= start + 120)
+        key(vm, code, False)
+        actual = position(axis)
+        assert abs(actual - limit) < 1, (code, actual, limit)
+        time.sleep(.1)
+    print('PASS: four track boundaries under sustained input', flush=True)
+
     # Place the car on map 0 triggers. The guest still owns lap state,
     # frame counters, collision logic and the transition to results.
     for px, py, state in [(440, 34, 2), (400, 322, 1),
                           (440, 34, 2), (400, 322, 3)]:
-        vm.qmp('stop')
-        for off, value in [(x, px), (y, py), (vx, 0), (vy, 0)]:
-            bits = int.from_bytes(struct.pack('<f', value), 'little')
-            vm.write(race + off, bits)
-        before = vm.read(race + stamp)
-        vm.qmp('cont')
+        before = place_car(px, py)
         wait(lambda: vm.read(race + states + 4) == state)
     wait(lambda: vm.read(game) == 3)
     assert before <= vm.read(race + finish) == vm.read(race + stamp)

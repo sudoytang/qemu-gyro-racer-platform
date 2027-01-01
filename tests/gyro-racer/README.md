@@ -184,11 +184,14 @@ bash tests/gyro-racer/game.sh 30
 The last command uses the guest compiler to extract field offsets, then
 runs the unmodified game ELF under TCG. It checks startup, pause and
 resume, menu pixels, controller binding, two-player collision, PS/2
-driving, checkpoint progress, finish timing and a soft restart. The
-test injects ordinary input through QMP. Only the lap test places the
-car at map 0 checkpoints via qtest while the VM is stopped. It clears
+driving, track boundaries, checkpoint progress, finish timing and a soft restart. The
+test injects ordinary input through QMP. The wall and lap tests place the car
+at map 0 test positions via qtest while the VM is stopped. This clears
 velocity there, leaving race state and timers to the guest. This does
 not exercise an autonomous drive around the entire track.
+
+The four wall tests require the game collision fix from game PR #6.
+The original v0.1.0 ELF fails the first wall check.
 
 Arguments to game.sh are consecutive pacing windows in seconds after
 the software restart. The default is three seconds. The foreground
@@ -205,3 +208,18 @@ GYRO_LOG=second.log python3 -B tests/gyro-racer/game.py \
 
 Re-run game.sh after changing the game checkout or rebuilding its ELF.
 See [the acceptance record](acceptance.md) for the tested revisions.
+
+### macOS audio
+
+Run the following from build/gyro with the desired game.elf. Check that
+the first command lists coreaudio. If missing, add --enable-coreaudio to
+the original configure command and rebuild the emulator.
+
+```sh
+./qemu-system-microblazeel -audiodev help
+./qemu-system-microblazeel -M nexys4ddr-gyro-racer,audiodev=sound \
+    -audiodev coreaudio,id=sound -display cocoa -monitor none \
+    -serial stdio -kernel game.elf
+```
+
+Both the output backend and its connection to the machine are required.
