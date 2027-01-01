@@ -25,18 +25,19 @@ def build():
     subprocess.run(['ninja', '-j', os.getenv('JOBS', '4'), QEMU.name],
                    cwd=BUILD, check=True)
     prefix = os.getenv('CROSS_COMPILE', 'microblazeel-elf-')
-    subprocess.run([prefix + 'as', '-mlittle-endian', '-o', 'ml605.o',
-                    HERE / 'ml605.s'], cwd=BUILD, check=True)
-    subprocess.run([prefix + 'ld', '-EL', '-Ttext=0', '-o', 'ml605.elf',
-                    'ml605.o'], cwd=BUILD, check=True)
+    for name in ('ml605', 'fcmp'):
+        subprocess.run([prefix + 'as', '-mlittle-endian', '-o', name + '.o',
+                        HERE / (name + '.s')], cwd=BUILD, check=True)
+        subprocess.run([prefix + 'ld', '-EL', '-Ttext=0', '-o', name + '.elf',
+                        name + '.o'], cwd=BUILD, check=True)
 
 
-def check_uart(timeout, expected):
+def check_uart(timeout, expected, image='ml605.elf'):
     # The guest loops forever after writing one line. Never accept a timeout
     # as success, even if a partial line contains the expected digits.
     cmd = [QEMU, '-M', 'petalogix-ml605', '-display', 'none', '-nic', 'none',
            '-monitor', 'none', '-serial', 'stdio', '-device',
-           'loader,file=ml605.elf,cpu-num=0']
+           f'loader,file={image},cpu-num=0']
     print('Running', QEMU, flush=True)
     with subprocess.Popen(cmd, cwd=BUILD, stdout=subprocess.PIPE,
                           stdin=subprocess.DEVNULL) as vm:
@@ -69,3 +70,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     build()
     check_uart(args.timeout, args.expected)
+    check_uart(args.timeout, '110000110101', 'fcmp.elf')

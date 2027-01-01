@@ -90,10 +90,22 @@ with board('-kernel', sys.argv[1], accel='tcg', serial=f'file:{log}') as vm:
     for code in ('down', 'down', 'down', 'ret', 'down', 'ret'):
         tap(code)
     assert vm.read(game) == 2 and not vm.read(race + second) & 1
+    # The first sprite is car 0 on a fresh one-player start. Check
+    # the actual packed coordinates in DDR, not just the physics state.
+    table = vm.read(0x44a00010)
+    assert 0x80000000 <= table <= 0x87fffffc
+    entry = vm.read(table)
+    assert (entry & 0xfff, (entry >> 12) & 0xfff) == (400, 300)
     key(vm, 's', True)
     wait(lambda: vm.read(race + states + 4) == 1)
     key(vm, 's', False)
-    assert position(y) > 300
+    # Sample a completed draw. Allow for FINT rounding and one frame
+    # between the physics update and the sprite table write.
+    vm.qmp('stop')
+    sprite_y = (vm.read(table) >> 12) & 0xfff
+    car_y = position(y)
+    vm.qmp('cont')
+    assert car_y > 300 and abs(sprite_y - car_y) <= 4, (sprite_y, car_y)
     print('PASS: one-player PS/2 driving and start line', flush=True)
 
     # Place the car on map 0 triggers. The guest still owns lap state,
